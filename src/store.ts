@@ -184,6 +184,10 @@ export function importBackup(text: string): ImportResult {
   if (typeof root !== 'object' || root === null || !('formato' in root)) {
     throw new Error('Este arquivo não é um backup do ConilonNutri.')
   }
+  const formato = typeof root.formato === 'number' ? root.formato : -1
+  if (formato < 1) throw new Error('Campo "formato" inválido: este arquivo não é um backup do ConilonNutri.')
+  // Mesma regra do Android: arquivo de versão mais nova não é lido pela metade.
+  if (formato > 1) throw new Error(`Este backup é de uma versão mais nova do app (formato ${formato}). Atualize antes de importar.`)
   const arr = (k: string): Json[] => (Array.isArray(root[k]) ? (root[k] as Json[]) : [])
   const talhoes: Talhao[] = arr('talhoes').map((o) => ({
     id: str(o, 'id') || uid(), name: str(o, 'name'), producerName: str(o, 'producerName'),

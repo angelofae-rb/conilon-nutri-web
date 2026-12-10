@@ -56,6 +56,15 @@ kotlin -cp build/domain:build/golden com.ahagro.conilonnutri.golden.GoldenGenera
 ```
 Depois rode `npm test`: se o TypeScript não acompanhar a mudança, o teste mostra o caso e o campo.
 
+## Backup compatível com o Android
+`src/domain/__tests__/backup.test.ts` importa um backup no formato exato do Android
+(`android-backup.json`), exporta e confere tabela por tabela. Para conferir um arquivo exportado
+pelo web contra o leitor do Android:
+
+```bash
+python3 tools/backup/contrato.py CAMINHO/ConilonNutri/app/src/main/java/com/ahagro/conilonnutri/data/backup/BackupService.kt backup.json
+```
+
 ## Ícones
 `npm run icons` gera os PNG de `public/` (precisa de Python com Pillow).
 
