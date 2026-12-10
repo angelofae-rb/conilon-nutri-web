@@ -114,7 +114,7 @@ export function renderRecommendation(root: HTMLElement, sample: SoilSample, o: R
     ${rec.commercial.products.length ? `
     <table class="table products">
       <thead><tr><th>Adubo</th><th>kg/ha</th><th>g/planta</th><th>por aplicação</th></tr></thead>
-      <tbody>${rec.commercial.products.map((p) => `<tr><th>${esc(p.name)} <span class="muted small">${esc(p.targets.map((t) => (t === 'P' ? 'P₂O₅' : t === 'K' ? 'K₂O' : t)).join(' + '))}</span></th>
+      <tbody>${rec.commercial.products.map((p) => `<tr><th>${esc(p.name)} <span class="muted small">${p.complemento ? 'complemento de ' : ''}${esc(p.targets.map((t) => (t === 'P' ? 'P₂O₅' : t === 'K' ? 'K₂O' : t)).join(' + '))}</span></th>
         <td>${g(p.kgPerHa, 0)}</td><td>${g(p.gramsPerPlant, 1)}</td><td>${p.gramsPerPlantPerSplit !== null ? g(p.gramsPerPlantPerSplit, 1) : 'única'}</td></tr>`).join('')}</tbody>
     </table>
     ${remainingNote(rec)}
@@ -243,8 +243,9 @@ const NOME: Record<string, string> = { P: 'P₂O₅', K: 'K₂O', ZN: 'Zn', CU: 
 /** O que os adubos escolhidos não cobrem (alvo sem fonte, ou bônus de formulado que não basta). */
 function remainingNote(rec: Recommendation): string {
   const f = Object.entries(rec.commercial.remaining)
-  if (!f.length) return ''
-  return `<p class="note warn">Ainda falta: ${f.map(([k, v]) => `${esc(NOME[k] ?? k)} ${g(v, 1)} kg/ha`).join(' · ')}. Escolha uma fonte acima.</p>`
+  const x = Object.entries(rec.commercial.excess)
+  return (f.length ? `<p class="note warn">Ainda falta: ${f.map(([k, v]) => `${esc(NOME[k] ?? k)} ${g(v, 1)} kg/ha`).join(' · ')}. Escolha uma fonte acima.</p>` : '') +
+    (x.length ? `<p class="note warn">Passa do necessário: ${x.map(([k, v]) => `${esc(NOME[k] ?? k)} +${g(v, 0)} kg/ha`).join(' · ')}. Prefira uma fonte que não traga esse nutriente.</p>` : '')
 }
 
 function doseTile(label: string, value: string, sub = ''): string {

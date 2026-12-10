@@ -83,6 +83,12 @@ private val combos: List<List<Pair<String, String>>> = listOf(
     listOf("N" to "npk041408", "P" to "npk041408", "K" to "npk041408"),
     listOf("S" to "sulfAmonio", "N" to "ureia", "P" to "map", "K" to "kcl", "CU" to "fte", "MN" to "fte"),
     listOf("N" to "sulfAmonio"),
+    // Formulados com complemento automático ("N+") e sem exagero (dez/2026)
+    listOf("N" to "npk200520", "P" to "ssp", "K" to "kcl", "N+" to "ureia"),
+    listOf("K" to "npk200520", "N" to "npk200520", "P" to "ssp", "N+" to "ureia", "K+" to "kcl"),
+    listOf("N" to "npk041408", "P" to "npk041408", "K" to "npk041408", "N+" to "ureia", "K+" to "kcl"),
+    listOf("N" to "npk200020", "N+" to "sulfAmonio"),
+    listOf("ZN" to "fte", "B" to "fte", "B+" to "borax", "N" to "ureia", "P" to "map", "K" to "kcl"),
 )
 
 private fun r(rnd: Random, vararg xs: Double) = xs[rnd.nextInt(xs.size)]

@@ -86,9 +86,11 @@ export interface AppliedProduct {
   mainNutrient: string; bagWeightKg: number; bagPrice: number
   /** Alvos que esta linha atende: formulado escolhido para vários nutrientes vira uma linha só. */
   targets: string[]
+  /** Adubo simples que completa o que um formulado deixou faltar (alvo "N+"). */
+  complemento: boolean
 }
 /** `remaining`: kg/ha que ainda faltam depois dos adubos escolhidos, só do que a recomendação pede. */
-export interface CommercialFertilizerResult { products: AppliedProduct[]; remaining: Record<string, number> }
+export interface CommercialFertilizerResult { products: AppliedProduct[]; remaining: Record<string, number>; excess: Record<string, number> }
 
 /** Abaixo disto (kg/ha) a sobra é arredondamento, não falta. */
 export const REMAINING_MIN_KG_HA = 0.05
@@ -639,6 +641,8 @@ export function calculateCommercialDoses(
     const symbol = r ? r[1].toUpperCase() : ''
     if (symbol !== '' && m.recKgHa !== null) needs.set(symbol, m.recKgHa)
   }
+  // Necessidade cheia (antes do que já foi aplicado): base da tolerância de excesso.
+  const fullNeeds = new Map(needs)
   for (const [nutriente, feito] of Object.entries(alreadyApplied)) {
     const chave = nutriente.toUpperCase()
     const atual = needs.get(chave)
@@ -660,7 +664,27 @@ export function calculateCommercialDoses(
     .sort((a, b) => a.k - b.k)
     .map((x) => x.t)
 
-  // Mesmo adubo para mais de um alvo = uma aplicação, com a maior dose entre os alvos dele.
+  const aplicar = (name: string, nutrients: Record<string, number>, kgHa: number, main: string, atendidos: string[], complemento = false): void => {
+    const gPlant = plants > 0 ? (kgHa * 1000.0) / plants : 0.0
+    for (const nutrient of Array.from(needs.keys())) {
+      const discountConc = (nutrients[chaveDe(nutrient)] ?? 0) / 100.0
+      needs.set(nutrient, (needs.get(nutrient) ?? 0) - kgHa * discountConc)
+    }
+    applied.push({
+      name, kgPerHa: kgHa, gramsPerPlant: gPlant,
+      // Só parcela o adubo que leva N ou K; P, micros e fonte pura de S (gesso) vão em dose única.
+      gramsPerPlantPerSplit: atendidos.some((t) => !MICRO_TARGETS.has(t)) && ((nutrients['N'] ?? 0) > 0 || (nutrients['K2O'] ?? 0) > 0)
+        ? gPlant / splits : null,
+      mainNutrient: main,
+      bagWeightKg: nutrients['bagWeightKg'] ?? 50.0,
+      bagPrice: nutrients['pricePerBag'] ?? 0.0,
+      targets: atendidos,
+      complemento,
+    })
+  }
+
+  // Sem exagero: um adubo de vários nutrientes para quando algum que ele traz passa 15% do necessário;
+  // o mesmo adubo para vários alvos é uma linha só; o que faltar vai para o complemento ("N+").
   const jaDimensionados = new Set<string>()
   for (const target of targetsOrder) {
     const productInfo = chosenProducts.find((c) => c[2] === target)
@@ -677,29 +701,42 @@ export function calculateCommercialDoses(
     }
     // maxBy do Kotlin: o primeiro em caso de empate
     const definidor = porAlvo.reduce<[string, number] | null>((b, x) => (b === null || x[1] > b[1] ? x : b), null)
-    if (definidor) {
-      const kgHa = definidor[1]
-      const atendidos = porAlvo.map((x) => x[0])
-      const gPlant = plants > 0 ? (kgHa * 1000.0) / plants : 0.0
-      for (const nutrient of Array.from(needs.keys())) {
-        const discountConc = (nutrients[chaveDe(nutrient)] ?? 0) / 100.0
-        needs.set(nutrient, (needs.get(nutrient) ?? 0) - kgHa * discountConc)
-      }
-      applied.push({
-        name, kgPerHa: kgHa, gramsPerPlant: gPlant,
-        // Só parcela o adubo que leva N ou K; P, micros e fonte pura de S (gesso) vão em dose única.
-        gramsPerPlantPerSplit: atendidos.some((t) => !MICRO_TARGETS.has(t)) && ((nutrients['N'] ?? 0) > 0 || (nutrients['K2O'] ?? 0) > 0)
-          ? gPlant / splits : null,
-        mainNutrient: definidor[0],
-        bagWeightKg: nutrients['bagWeightKg'] ?? 50.0,
-        bagPrice: nutrients['pricePerBag'] ?? 0.0,
-        targets: atendidos,
-      })
+    if (!definidor) continue
+    let limite = Number.MAX_VALUE
+    for (const k of CAP_NUTRIENTS) {
+      const conc = (nutrients[chaveDe(k)] ?? 0) / 100.0
+      const needed = needs.get(k) ?? 0
+      if (conc > 0 && needed > 0) limite = Math.min(limite, (needed + (fullNeeds.get(k) ?? 0) * EXCESS_TOLERANCE) / conc)
     }
+    aplicar(name, nutrients, Math.min(definidor[1], limite), definidor[0], porAlvo.map((x) => x[0]))
   }
+
+  for (const [name, nutrients, alvoMais] of chosenProducts.filter((c) => c[2].endsWith('+'))) {
+    const t = alvoMais.slice(0, -1)
+    if (jaDimensionados.has(name)) continue
+    const conc = (nutrients[chaveDe(t)] ?? 0) / 100.0
+    const needed = needs.get(t) ?? 0
+    if (conc <= 0 || needed <= REMAINING_MIN_KG_HA) continue
+    jaDimensionados.add(name)
+    aplicar(name, nutrients, needed / conc, t, [t], true)
+  }
+
   const remaining: Record<string, number> = {}
   for (const [k, falta] of needs) {
     if ((initialNeeds.get(k) ?? 0) > 0 && falta > REMAINING_MIN_KG_HA) remaining[k] = falta
   }
-  return { products: applied, remaining }
+  const excess: Record<string, number> = {}
+  for (const k of CAP_NUTRIENTS) {
+    const inicial = initialNeeds.get(k)
+    if (inicial === undefined) continue
+    const entregue = inicial - (needs.get(k) ?? inicial)
+    const aMais = entregue - Math.max(0, inicial)
+    if (aMais > (fullNeeds.get(k) ?? 0) * EXCESS_TOLERANCE + EXCESS_MIN_KG_HA) excess[k] = aMais
+  }
+  return { products: applied, remaining, excess }
 }
+
+/** Nutrientes que limitam a dose de um adubo com mais de um nutriente (S e Ca só como bônus). */
+const CAP_NUTRIENTS = ['N', 'P', 'K', 'B', 'ZN', 'CU', 'MN', 'FE']
+export const EXCESS_TOLERANCE = 0.15
+export const EXCESS_MIN_KG_HA = 1.0

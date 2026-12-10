@@ -95,15 +95,42 @@ export function defaultSelection(insumosIn: Insumo[], rec: Recommendation): Insu
   return sel
 }
 
-/** Ordem do Android: P, K, N e depois os demais alvos. */
+/** Quantos nutrientes que limitam a dose (N, P₂O₅, K₂O e micros) o insumo traz. */
+export const nutrientesLimitantes = (i: Insumo): number => [i.n, i.p2o5, i.k2o, i.b, i.zn, i.cu, i.mn, i.fe].filter((v) => v > 0).length
+
+/** Adubo simples para completar o alvo (ureia, superfosfato/MAP, cloreto; bórax para B). */
+export function complementoPara(alvo: string, insumos: Insumo[]): Insumo | undefined {
+  switch (alvo) {
+    case 'N': return maxBy(insumos.filter((i) => i.n > 0 && i.p2o5 === 0 && i.k2o === 0), (i) => i.n)
+    case 'P': return maxBy(insumos.filter((i) => i.p2o5 > 0 && i.k2o === 0), (i) => i.p2o5)
+    case 'K': return maxBy(insumos.filter((i) => i.k2o > 0 && i.n === 0 && i.p2o5 === 0), (i) => i.k2o)
+    case 'S': return undefined
+    default: return maxBy(insumos.filter((i) => concentration(i, alvo) > 0 && mainMicro(i) === alvo && nutrientesLimitantes(i) === 1), (i) => concentration(i, alvo))
+  }
+}
+
+/**
+ * Ordem do Android: P, K, N e depois os demais alvos. Alvo cuja fonte é um adubo de vários
+ * nutrientes ganha o complemento automático ("N+"), que só entra se o formulado deixar faltar.
+ */
 export function toChosenProducts(sel: InsumoSelection, insumos: Insumo[]): ChosenProduct[] {
   const byId = new Map(insumos.map((i) => [i.id, i]))
   const out: ChosenProduct[] = []
+  const fontes: [string, Insumo][] = []
   const push = (target: string): void => {
     const i = sel[target] ? byId.get(sel[target]) : undefined
-    if (i) out.push([i.name, toNutrientMap(i), target])
+    if (i) { out.push([i.name, toNutrientMap(i), target]); fontes.push([target, i]) }
   }
   push('P'); push('K'); push('N')
   for (const t of Object.keys(sel)) if (!['P', 'K', 'N'].includes(t)) push(t)
+  const usados = new Set(out.map((c) => c[0]))
+  // mesma ordem do Android: N, P, K e depois os outros
+  const ordem = [...fontes.filter(([t]) => t === 'N'), ...fontes.filter(([t]) => t === 'P'), ...fontes.filter(([t]) => t === 'K'),
+    ...fontes.filter(([t]) => !['N', 'P', 'K'].includes(t))]
+  for (const [alvo, fonte] of ordem) {
+    if (nutrientesLimitantes(fonte) < 2) continue
+    const c = complementoPara(alvo, sortInsumos(insumos).filter((i) => !usados.has(i.name)))
+    if (c) out.push([c.name, toNutrientMap(c), alvo + '+'])
+  }
   return out
 }
