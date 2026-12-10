@@ -16,7 +16,7 @@ export function buildShoppingList(
   commercial: CommercialFertilizerResult, areaHa: number, priceOverrides: Record<string, number> = {},
 ): ShoppingList {
   const items = commercial.products.map((p) => {
-    const price = priceOverrides[p.mainNutrient] ?? p.bagPrice
+    const price = [p.mainNutrient, ...p.targets].map((t) => priceOverrides[t]).find((v) => v !== undefined) ?? p.bagPrice
     const totalKg = p.kgPerHa * areaHa
     const bags = bagsFor(totalKg, p.bagWeightKg)
     return { productName: p.name, target: p.mainNutrient, totalKg, bagWeightKg: p.bagWeightKg, bags, bagPrice: price, subtotal: bags * price }

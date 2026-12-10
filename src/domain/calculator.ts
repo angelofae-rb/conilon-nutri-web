@@ -84,6 +84,8 @@ export const microSymbol = (m: { nutrient: string }): string => {
 export interface AppliedProduct {
   name: string; kgPerHa: number; gramsPerPlant: number; gramsPerPlantPerSplit: number | null
   mainNutrient: string; bagWeightKg: number; bagPrice: number
+  /** Alvos que esta linha atende: formulado escolhido para vários nutrientes vira uma linha só. */
+  targets: string[]
 }
 /** `remaining`: kg/ha que ainda faltam depois dos adubos escolhidos, só do que a recomendação pede. */
 export interface CommercialFertilizerResult { products: AppliedProduct[]; remaining: Record<string, number> }
@@ -658,14 +660,26 @@ export function calculateCommercialDoses(
     .sort((a, b) => a.k - b.k)
     .map((x) => x.t)
 
+  // Mesmo adubo para mais de um alvo = uma aplicação, com a maior dose entre os alvos dele.
+  const jaDimensionados = new Set<string>()
   for (const target of targetsOrder) {
     const productInfo = chosenProducts.find((c) => c[2] === target)
     if (!productInfo) continue
     const [name, nutrients] = productInfo
-    const conc = (nutrients[chaveDe(target)] ?? 0) / 100.0
-    const needed = needs.get(target) ?? 0
-    if (conc > 0 && needed > 0) {
-      const kgHa = needed / conc
+    if (jaDimensionados.has(name)) continue
+    jaDimensionados.add(name)
+    const alvos = targetsOrder.filter((t) => chosenProducts.some((c) => c[2] === t && c[0] === name))
+    const porAlvo: [string, number][] = []
+    for (const t of alvos) {
+      const conc = (nutrients[chaveDe(t)] ?? 0) / 100.0
+      const needed = needs.get(t) ?? 0
+      if (conc > 0 && needed > 0) porAlvo.push([t, needed / conc])
+    }
+    // maxBy do Kotlin: o primeiro em caso de empate
+    const definidor = porAlvo.reduce<[string, number] | null>((b, x) => (b === null || x[1] > b[1] ? x : b), null)
+    if (definidor) {
+      const kgHa = definidor[1]
+      const atendidos = porAlvo.map((x) => x[0])
       const gPlant = plants > 0 ? (kgHa * 1000.0) / plants : 0.0
       for (const nutrient of Array.from(needs.keys())) {
         const discountConc = (nutrients[chaveDe(nutrient)] ?? 0) / 100.0
@@ -674,11 +688,12 @@ export function calculateCommercialDoses(
       applied.push({
         name, kgPerHa: kgHa, gramsPerPlant: gPlant,
         // Só parcela o adubo que leva N ou K; P, micros e fonte pura de S (gesso) vão em dose única.
-        gramsPerPlantPerSplit: !MICRO_TARGETS.has(target) && ((nutrients['N'] ?? 0) > 0 || (nutrients['K2O'] ?? 0) > 0)
+        gramsPerPlantPerSplit: atendidos.some((t) => !MICRO_TARGETS.has(t)) && ((nutrients['N'] ?? 0) > 0 || (nutrients['K2O'] ?? 0) > 0)
           ? gPlant / splits : null,
-        mainNutrient: target,
+        mainNutrient: definidor[0],
         bagWeightKg: nutrients['bagWeightKg'] ?? 50.0,
         bagPrice: nutrients['pricePerBag'] ?? 0.0,
+        targets: atendidos,
       })
     }
   }

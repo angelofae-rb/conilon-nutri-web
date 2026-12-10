@@ -114,7 +114,7 @@ export function renderRecommendation(root: HTMLElement, sample: SoilSample, o: R
     ${rec.commercial.products.length ? `
     <table class="table products">
       <thead><tr><th>Adubo</th><th>kg/ha</th><th>g/planta</th><th>por aplicação</th></tr></thead>
-      <tbody>${rec.commercial.products.map((p) => `<tr><th>${esc(p.name)} <span class="muted small">${esc(p.mainNutrient === 'P' ? 'P₂O₅' : p.mainNutrient === 'K' ? 'K₂O' : p.mainNutrient)}</span></th>
+      <tbody>${rec.commercial.products.map((p) => `<tr><th>${esc(p.name)} <span class="muted small">${esc(p.targets.map((t) => (t === 'P' ? 'P₂O₅' : t === 'K' ? 'K₂O' : t)).join(' + '))}</span></th>
         <td>${g(p.kgPerHa, 0)}</td><td>${g(p.gramsPerPlant, 1)}</td><td>${p.gramsPerPlantPerSplit !== null ? g(p.gramsPerPlantPerSplit, 1) : 'única'}</td></tr>`).join('')}</tbody>
     </table>
     ${remainingNote(rec)}
