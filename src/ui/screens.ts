@@ -2,7 +2,7 @@
 import { avaliarEstagio } from '../domain/estagioPorIdade'
 import { type Insumo, newInsumo, sortInsumos } from '../domain/insumos'
 import {
-  type SoilSample, type Stage, type Talhao, STAGES, STAGE_LABEL, newSample, plantsPerHaOf, stageShort, uid,
+  type SoilSample, type Stage, type Talhao, STAGES, STAGE_LABEL, newSample, plantsPerHaOf, totalPlantsOf, stageShort, uid,
 } from '../domain/model'
 import {
   amostraById, amostrasDo, contextoDoTalhao, data, deleteAmostra, deleteInsumo, deleteTalhao,
@@ -112,7 +112,7 @@ export function homeScreen(): Screen {
     const velha = ultima && Date.now() - ultima.dateMillis > 365 * 86400000
     return `<a class="card talhao-card" href="#/talhao/${esc(t.id)}">
       <div class="talhao-head"><b class="talhao-name">${esc(t.name)}</b><span class="chip">${esc(stageShort(t.stage))}</span></div>
-      <div class="muted small">${t.producerName ? esc(t.producerName) + ' · ' : ''}${g(t.areaHa, 2)} ha · ${g(t.rowSpacing, 1)} × ${g(t.plantSpacing, 1)} m</div>
+      <div class="muted small">${t.producerName ? esc(t.producerName) + ' · ' : ''}${g(t.areaHa, 2)} ha · ${g(t.rowSpacing, 1)} × ${g(t.plantSpacing, 1)} m · ${g(totalPlantsOf(t), 0)} plantas</div>
       <div class="small ${!ultima || velha ? 'warn-text' : ''}">${ultima ? `Última amostra: ${esc(dateBR(ultima.dateMillis))}${velha ? ' · mais de 1 ano' : ''}` : 'Sem amostra de solo'}</div>
       ${aviso ? `<div class="small warn-text">${esc(aviso.texto)}</div>` : ''}
     </a>`
@@ -152,7 +152,8 @@ export function talhaoFormScreen(id: string | null): Screen {
           <span class="field-help">Com ela o app avisa quando o estágio ficou para trás da idade da lavoura.</span></label>
         <p class="note warn" data-aviso-idade hidden></p>
       </div>
-      <div class="card form-card">${manejoFields(t)}</div>
+      <div class="card form-card">${manejoFields(t)}
+        <p class="plantas-live" data-plantas aria-live="polite"></p></div>
       <div class="actions-row"><button class="btn primary" type="submit">Salvar</button></div>
     </form>`,
     mount(root) {
@@ -168,6 +169,16 @@ export function talhaoFormScreen(id: string | null): Screen {
       }
       form.addEventListener('change', updateAviso)
       updateAviso()
+      const plantasEl = root.querySelector<HTMLElement>('[data-plantas]') as HTMLElement
+      const updatePlantas = (): void => {
+        const lido = (n: string): number => parseFloat(((form.elements.namedItem(n) as HTMLInputElement)?.value ?? '').replace(',', '.')) || 0
+        const m = { rowSpacing: lido('rowSpacing'), plantSpacing: lido('plantSpacing'), areaHa: lido('areaHa') }
+        const porHa = plantsPerHaOf(m)
+        plantasEl.hidden = porHa <= 0
+        plantasEl.textContent = porHa > 0 ? `${g(porHa, 0)} plantas/ha · ${g(totalPlantsOf(m), 0)} plantas no talhão` : ''
+      }
+      form.addEventListener('input', updatePlantas)
+      updatePlantas()
       form.addEventListener('submit', (e) => {
         e.preventDefault()
         const nums = readNumbers(form)
@@ -203,7 +214,7 @@ export function talhaoScreen(id: string): Screen {
       <section class="card primary">
         <div class="eyebrow">${esc(STAGE_LABEL[t.stage])}</div>
         <h2 class="display">${esc(t.name)}</h2>
-        <div class="small">${g(t.rowSpacing, 1)} × ${g(t.plantSpacing, 1)} m · ${g(plantsPerHaOf(t), 0)} plantas/ha · ${g(t.areaHa, 2)} ha${t.stage === 'PRODUCTION' ? ` · meta ${g(t.expectedYield, 0)} sc/ha` : ''}</div>
+        <div class="small">${g(t.rowSpacing, 1)} × ${g(t.plantSpacing, 1)} m · ${g(plantsPerHaOf(t), 0)} plantas/ha · ${g(t.areaHa, 2)} ha · ${g(totalPlantsOf(t), 0)} plantas${t.stage === 'PRODUCTION' ? ` · meta ${g(t.expectedYield, 0)} sc/ha` : ''}</div>
         ${t.plantingDateMillis ? `<div class="small">Plantio: ${esc(dateBR(t.plantingDateMillis))}</div>` : ''}
         ${aviso ? `<p class="note warn">${esc(aviso.texto)}</p>` : ''}
       </section>

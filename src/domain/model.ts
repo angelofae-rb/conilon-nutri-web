@@ -109,6 +109,10 @@ export interface Talhao {
 export const plantsPerHaOf = (t: { rowSpacing: number; plantSpacing: number }): number =>
   t.rowSpacing > 0 && t.plantSpacing > 0 ? Math.trunc(10000 / (t.rowSpacing * t.plantSpacing)) : 0
 
+/** Estande do talhão inteiro: plantas/ha × área (arredondado, como no Android). */
+export const totalPlantsOf = (t: { rowSpacing: number; plantSpacing: number; areaHa: number }): number =>
+  Math.round(plantsPerHaOf(t) * t.areaHa)
+
 export function uid(): string {
   const c = globalThis.crypto as Crypto | undefined
   if (c && 'randomUUID' in c) return c.randomUUID()

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { fixed } from '../format'
 import { defaultInsumos, defaultSelection, toChosenProducts } from '../insumos'
-import { newSample } from '../model'
+import { newSample, plantsPerHaOf, totalPlantsOf } from '../model'
 import { recommend } from '../recommendation'
 
 describe('formatação igual ao Android', () => {
@@ -32,5 +32,17 @@ describe('escolha inicial de adubos (como o Android)', () => {
     const s2 = { ...s, b: 0.1 }
     expect(defaultSelection(insumos, recommend(s2)).B).toBeUndefined()
     expect(toChosenProducts(sel, insumos).map((c) => c[2]).slice(0, 3)).toEqual(['P', 'K', 'N'])
+  })
+})
+
+describe('plantas do talhão (igual ao Android)', () => {
+  it('plantas/ha pelo espaçamento e total pela área', () => {
+    expect(plantsPerHaOf({ rowSpacing: 3, plantSpacing: 1 })).toBe(3333)
+    expect(totalPlantsOf({ rowSpacing: 3, plantSpacing: 1, areaHa: 1 })).toBe(3333)
+    expect(totalPlantsOf({ rowSpacing: 3, plantSpacing: 1, areaHa: 2.5 })).toBe(8333)
+    expect(totalPlantsOf({ rowSpacing: 2.5, plantSpacing: 1.2, areaHa: 3 })).toBe(9999)
+  })
+  it('espaçamento zero não quebra', () => {
+    expect(totalPlantsOf({ rowSpacing: 0, plantSpacing: 1, areaHa: 4 })).toBe(0)
   })
 })

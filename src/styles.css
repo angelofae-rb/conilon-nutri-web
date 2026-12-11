@@ -225,3 +225,5 @@ input[aria-invalid] { color: var(--error); }
   details > summary { display: none; }
   .content { padding: 0; }
 }
+
+.plantas-live { margin: 4px 0 0; font-weight: 600; color: var(--primary); }
