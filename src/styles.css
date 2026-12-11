@@ -260,3 +260,4 @@ input[aria-invalid] { color: var(--error); }
 .chips-pick input:checked + span { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
 .chips-pick input:focus-visible + span { outline: 2px solid var(--primary); outline-offset: 2px; }
 .dialog.sheet { width: min(94vw, 520px); max-width: min(94vw, 520px); max-height: 90vh; overflow-y: auto; }
+.parcela-traz { font-weight: 600; }

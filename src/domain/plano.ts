@@ -221,6 +221,12 @@ export function contribuicao(garantias: Record<string, number>, doseKgHa: number
   return out
 }
 
+/** Todos os nutrientes que a dose de um adubo traz (kg/ha), na ordem do plano; ignora < 0,05 kg/ha. */
+export function trazPorNutriente(garantias: Record<string, number>, doseKgHa: number): Array<[string, number]> {
+  const traz = contribuicao(garantias, doseKgHa)
+  return NUTRIENTES_DO_PLANO.filter((n) => (traz[n] ?? 0) >= 0.05).map((n) => [n, traz[n]] as [string, number])
+}
+
 /** O "aplicado" do Caderno sem a dose de uma parcela já feita (ao editar essa parcela). */
 export function aplicadoSemParcela(aplicado: Record<string, number>, garantias: Record<string, number>, doseKgHa: number): Record<string, number> {
   const novo = { ...aplicado }

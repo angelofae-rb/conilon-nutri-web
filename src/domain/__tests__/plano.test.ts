@@ -153,3 +153,13 @@ describe('Planejador sobre os dados do app', () => {
     expect(doseSugerida(linhaDe(s, 'N'), 45)).toBeCloseTo(440 / 4 / 0.45, 9)
   })
 })
+
+import { trazPorNutriente as _traz } from '../plano'
+describe('trazPorNutriente', () => {
+  it('lista todos os nutrientes do adubo na ordem do plano', () => {
+    const l = _traz({ K: 20, N: 19, S: 5, B: 0.001 }, 500)
+    expect(l.map((x) => x[0])).toEqual(['N', 'K', 'S'])
+    expect(l[0][1]).toBeCloseTo(95, 9)
+    expect(l[1][1]).toBeCloseTo(100, 9)
+  })
+})

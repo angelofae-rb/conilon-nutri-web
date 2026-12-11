@@ -6,7 +6,7 @@ import {
   type LinhaSaldo, type PlanoParcela, type ResultadoSaldo, NUTRIENTES_DO_PLANO, SALDO_MIN_KG_HA, aplicadoSemParcela, calcularSaldo,
   completo, contribuicao, doseSugerida, excesso, falta, foraDoPeriodoChuvoso, garantiasDoInsumo, linhaDe, necessidadeDe,
   nutrientAppliedKgHa, nutrientePrincipal, outros, parcelasPrevistas, parcelasQueFaltam, passou, principais, saldoAplicado,
-  startOfDay, ehAdubacaoDoPlano,
+  startOfDay, ehAdubacaoDoPlano, trazPorNutriente,
 } from '../domain/plano'
 import { type Recommendation, recommend } from '../domain/recommendation'
 import { MIN_SPLITS } from '../domain/tables'
@@ -43,6 +43,15 @@ interface Ctx {
 const garantiasDe = (p: PlanoParcela): Record<string, number> | null => {
   const i = insumoDaParcela(p)
   return i ? garantiasDoInsumo(i) : null
+}
+
+/** "N 120 · K₂O 40 · S 15 kg/ha": tudo o que o adubo da parcela traz, não só o nutriente escolhido. */
+const trazTexto = (p: PlanoParcela): string => {
+  const gar = garantiasDe(p)
+  const lista = gar ? trazPorNutriente(gar, p.doseKgHa) : []
+  return lista.length
+    ? `${lista.map(([n, v]) => `${nome(n)} ${g(v, v < 10 ? 1 : 0)}`).join(' · ')} kg/ha`
+    : nome(p.nutrientType)
 }
 
 function contexto(t: Talhao): Ctx {
@@ -376,8 +385,7 @@ export function planejadorScreen(talhaoId: string): Screen {
     return `<section class="card parcela-dia"><div class="eyebrow">${esc(dateBR(dia))} ${sit}</div>
               ${ps.map((p) => `<div class="parcela-row ${p.applied ? 'feita' : ''}">
                 <input type="checkbox" data-aplicada="${esc(p.id)}" ${p.applied ? 'checked' : ''} aria-label="Aplicada: ${esc(p.insumoName)}">
-                <button type="button" class="parcela-main" data-editar="${esc(p.id)}"><b>${esc(p.insumoName)}</b><br><span class="muted small">${g(p.doseKgHa, 1)} kg/ha${esc(gpp(p))}</span></button>
-                <span class="chip">${esc(nome(p.nutrientType))}</span></div>`).join('')}</section>`
+                <button type="button" class="parcela-main" data-editar="${esc(p.id)}"><b>${esc(p.insumoName)}</b><br><span class="muted small">${g(p.doseKgHa, 1)} kg/ha${esc(gpp(p))}</span><br><span class="small parcela-traz">Traz: ${esc(trazTexto(p))}</span></button></div>`).join('')}</section>`
   }).join('') : '<p class="muted center">Nenhuma parcela no plano. Gere automaticamente a partir da recomendação ou adicione manualmente.</p>'}`
 
         const refrescar = (): void => draw()
