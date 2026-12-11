@@ -1,51 +1,51 @@
-/* ConilonNutri web — tema "Creme editorial" (o mesmo do app Android): fundo creme, cartões um tom
-   abaixo, tinta quase preta, verde-folha de destaque. Contraste conferido (WCAG AA). */
+/* ConilonNutri web — visual "Folha": fundo off-white, cartões brancos de borda fina, verde-floresta de
+   destaque, serifa nos títulos, menu inferior flutuante. Claro e escuro; contraste conferido (WCAG AA). */
 :root {
-  --bg: #faf9f5;
-  --surface: #efe9de;
-  --surface-low: #f5f0e8;
-  --surface-high: #e8e0d2;
-  --ink: #141413;
-  --ink-soft: #55534e;
-  --line: #e6dfd8;
-  --outline: #8e8b82;
-  --primary: #2e5e3a;
-  --on-primary: #faf9f5;
-  --primary-container: #dde8d2;
-  --on-primary-container: #1c3a24;
+  --bg: #f6f5ef;
+  --surface: #ffffff;
+  --surface-low: #f0efe7;
+  --surface-high: #e9e8de;
+  --ink: #16211a;
+  --ink-soft: #5b665e;
+  --line: #e3e3d8;
+  --outline: #9aa59c;
+  --primary: #1f6b3a;
+  --on-primary: #ffffff;
+  --primary-container: #dff0df;
+  --on-primary-container: #10361e;
   --secondary: #7a5238;
   --error: #b63a3a;
   --error-container: #f5d5d0;
   --success: #276b2b;
   --warning: #8a5200;
-  --warning-container: #f6e6cc;
-  --radius-sm: 8px;
-  --radius: 12px;
-  --radius-lg: 16px;
+  --warning-container: #f8ead0;
+  --radius-sm: 12px;
+  --radius: 18px;
+  --radius-lg: 24px;
   --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Noto Serif", serif;
   --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #181715;
-    --surface: #252320;
-    --surface-low: #1f1e1b;
-    --surface-high: #2d2a26;
-    --ink: #faf9f5;
-    --ink-soft: #a09d96;
-    --line: #3a3733;
-    --outline: #8e8b82;
-    --primary: #8fc49a;
-    --on-primary: #14301c;
-    --primary-container: #2a4a32;
-    --on-primary-container: #d5ebd9;
+    --bg: #0f1511;
+    --surface: #18211b;
+    --surface-low: #131a15;
+    --surface-high: #223027;
+    --ink: #eef3ee;
+    --ink-soft: #9fb0a3;
+    --line: #26332b;
+    --outline: #5d7064;
+    --primary: #6fd08c;
+    --on-primary: #0b2615;
+    --primary-container: #1d3a27;
+    --on-primary-container: #cdeed7;
     --secondary: #d0a98a;
     --error: #e07a72;
     --error-container: #5c2222;
     --success: #81c784;
-    --warning: #ffb74d;
-    --warning-container: #4a3517;
+    --warning: #ffc266;
+    --warning-container: #3d2f14;
     color-scheme: dark;
   }
 }
@@ -208,7 +208,7 @@ input[aria-invalid] { color: var(--error); }
 .danger-zone { margin-top: 28px; }
 
 #toast {
-  position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 84px); transform: translate(-50%, 20px);
+  position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 100px); transform: translate(-50%, 20px);
   background: var(--ink); color: var(--bg); padding: 12px 16px; border-radius: var(--radius); font-size: 15px;
   max-width: min(92vw, 520px); opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; z-index: 20;
 }
@@ -261,3 +261,48 @@ input[aria-invalid] { color: var(--error); }
 .chips-pick input:focus-visible + span { outline: 2px solid var(--primary); outline-offset: 2px; }
 .dialog.sheet { width: min(94vw, 520px); max-width: min(94vw, 520px); max-height: 90vh; overflow-y: auto; }
 .parcela-traz { font-weight: 600; }
+
+/* ---------- Visual "Folha" ---------- */
+body{letter-spacing:.005em}
+.topbar{border-bottom:0;background:color-mix(in srgb,var(--bg) 88%,transparent)}
+.topbar-title{font-size:18px;font-weight:700}
+.brand-dot{background:conic-gradient(from 210deg,var(--primary),color-mix(in srgb,var(--primary) 55%,#fff),var(--primary))}
+h1.display{font-size:36px}
+.hero p{font-size:15px}
+.card{border:1px solid var(--line);box-shadow:0 1px 2px rgb(0 0 0/.04),0 14px 30px -18px rgb(20 40 25/.35)}
+.card.primary{background:linear-gradient(155deg,color-mix(in srgb,var(--primary) 92%,#000),color-mix(in srgb,var(--primary) 60%,#000));color:#fff;border:0}
+.card.primary .eyebrow{opacity:.8}
+.dose-tile{background:rgb(255 255 255/.13);border-radius:14px;box-shadow:inset 0 3px 0 rgb(255 255 255/.25)}
+.dose-tile:nth-child(3){box-shadow:inset 0 3px 0 #7be0a3}
+.dose-tile:nth-child(4){box-shadow:inset 0 3px 0 #f2cd63}
+.dose-tile:nth-child(5){box-shadow:inset 0 3px 0 #f09a76}
+.dose-value{font-family:var(--serif);font-size:22px;font-weight:600}
+.talhao-card{position:relative;padding-left:20px}
+.talhao-card::before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:5px;border-radius:0 4px 4px 0;background:var(--primary)}
+.talhao-name{font-family:var(--serif);font-size:21px}
+.chip{background:var(--surface-high);font-weight:600}
+.btn{border-radius:999px;min-height:48px;padding:0 22px}
+.btn.primary{background:var(--primary);color:var(--on-primary);box-shadow:0 8px 18px -10px var(--primary)}
+.btn.tonal{background:var(--primary-container);color:var(--on-primary-container)}
+.tabbar{left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 10px);border:1px solid var(--line);border-radius:26px;padding:6px;
+background:color-mix(in srgb,var(--surface) 92%,transparent);box-shadow:0 16px 36px -14px rgb(0 0 0/.35)}
+.tabbar a{border-radius:20px;padding:7px 2px}
+.tabbar a.active{background:var(--primary-container);color:var(--on-primary-container)}
+.section-title{font-size:22px}
+.table thead th{text-transform:uppercase;letter-spacing:.06em;font-size:11px}
+.note{border-radius:14px;background:var(--surface-low);border:1px solid var(--line)}
+.field-box{border-radius:14px;background:var(--surface)}
+/* Planejador */
+.saldo-titulo{font-size:24px}
+.saldo-line{background:var(--surface-low);border-radius:14px;padding:10px 12px;margin-top:10px}
+.saldo-nome{font-family:var(--serif);font-size:20px;min-width:56px}
+.saldo-bar{height:10px;border-radius:6px;background:var(--surface-high)}
+.chip-ok{background:var(--primary-container);color:var(--on-primary-container)}
+.prog{-webkit-appearance:none;appearance:none;height:10px;border:0;border-radius:6px;overflow:hidden;background:var(--surface-high)}
+.prog::-webkit-progress-bar{background:var(--surface-high)}
+.prog::-webkit-progress-value{background:var(--primary);border-radius:6px}
+.parcela-dia .eyebrow{font-family:var(--serif);font-size:18px;text-transform:none;letter-spacing:0;opacity:1}
+.parcela-row{padding:10px 0}
+.parcela-row input[type=checkbox]{width:28px;height:28px;border-radius:8px}
+.parcela-traz{color:var(--primary)}
+@media (prefers-color-scheme: dark){.card.primary{background:linear-gradient(155deg,#1f6a3f,#12432a);color:#eaf7ee}}
