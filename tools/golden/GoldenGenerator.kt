@@ -1,5 +1,6 @@
 package com.ahagro.conilonnutri.golden
 
+import com.ahagro.conilonnutri.domain.calculator.Complemento
 import com.ahagro.conilonnutri.domain.calculator.LimeApplication
 import com.ahagro.conilonnutri.domain.calculator.PlanoAdubacaoGenerator
 import com.ahagro.conilonnutri.domain.calculator.Recommendation
@@ -175,9 +176,23 @@ private fun planoCases(count: Int): List<Map<String, Any?>> {
         val garantiasDe = { p: PlanoParcela ->
             if (p.insumoName == desconhecido) null else produtos[p.insumoName]?.let { garantiasDoPlano(it) }
         }
+        val diasAplicados: Map<String, Set<Long>> = if (rnd.nextInt(3) == 0)
+            mapOf("N" to setOf(start - 40L * 86_400_000L), "K" to setOf(start - 40L * 86_400_000L, start - 10L * 86_400_000L))
+        else emptyMap()
         val saldo = SaldoDoPlano.calcular(
-            SaldoDoPlano.necessidadeDe(rec), applied, comMarca, garantiasDe, SaldoDoPlano.parcelasPrevistas(rec)
+            SaldoDoPlano.necessidadeDe(rec), applied, comMarca, garantiasDe, SaldoDoPlano.parcelasPrevistas(rec), diasAplicados
         )
+        // Complementar o que falta: automático ou escolha "manual" sorteada entre os que têm o nutriente
+        val adubos = produtos.map { (nome, g) -> Complemento.Adubo(null, nome, garantiasDoPlano(g)) }
+        val automatico = rnd.nextBoolean()
+        val escolha: Map<String, Complemento.Adubo?> = if (automatico) Complemento.escolhaAutomatica(saldo, adubos)
+        else Complemento.faltas(saldo).keys.associateWith { n ->
+            val c = adubos.filter { (it.garantias[n] ?: 0.0) > 0.0 }
+            if (c.isEmpty() || rnd.nextInt(6) == 0) null else c[rnd.nextInt(c.size)]
+        }
+        val nAplic = Complemento.aplicacoesSugeridas(saldo)
+        val datas = Complemento.datasSugeridas(parcelas.maxOfOrNull { it.dateMillis }, start, nAplic, if (interval == 0) 30 else interval)
+        val proposta = Complemento.propor(saldo, escolha, datas, "t", "s", parcelas.size + 1)
         val sugerida = mapOf(
             "N" to SaldoDoPlano.doseSugerida(saldo.linha("N"), 45.0),
             "K" to SaldoDoPlano.doseSugerida(saldo.linha("K"), 60.0)
@@ -186,7 +201,9 @@ private fun planoCases(count: Int): List<Map<String, Any?>> {
             "input" to mapOf(
                 "sample" to sample, "chosen" to chosen, "applied" to applied, "numParcelas" to numParcelas,
                 "intervalDays" to interval, "start" to start, "jaPorProduto" to jaPorProduto, "jaPorNutriente" to jaPorNutriente,
-                "ordemInicial" to ordemInicial, "feitas" to feitas, "desconhecido" to desconhecido
+                "ordemInicial" to ordemInicial, "feitas" to feitas, "desconhecido" to desconhecido,
+                "diasAplicados" to diasAplicados.mapValues { it.value.toList() }, "automatico" to automatico,
+                "escolhaManual" to if (automatico) null else escolha.mapValues { it.value?.nome }
             ),
             "output" to mapOf(
                 "parcelas" to parcelas.map {
@@ -196,7 +213,17 @@ private fun planoCases(count: Int): List<Map<String, Any?>> {
                 "saldo" to mapOf("linhas" to saldo.linhas.map(::linhaJson), "semCadastro" to saldo.semCadastro),
                 "necessidade" to SaldoDoPlano.necessidadeDe(rec),
                 "previstas" to SaldoDoPlano.parcelasPrevistas(rec),
-                "sugerida" to sugerida
+                "sugerida" to sugerida,
+                "complemento" to mapOf(
+                    "faltas" to Complemento.faltas(saldo),
+                    "escolha" to escolha.mapValues { it.value?.nome },
+                    "aplicacoes" to nAplic,
+                    "datas" to datas,
+                    "itens" to proposta.itens.map { mapOf("adubo" to it.adubo.nome, "alvos" to it.alvos, "doseTotalKgHa" to it.doseTotalKgHa, "aplicacoes" to it.aplicacoes) },
+                    "parcelas" to proposta.parcelas.map { mapOf("ordem" to it.ordem, "dateMillis" to it.dateMillis, "insumoName" to it.insumoName, "nutrientType" to it.nutrientType, "doseKgHa" to it.doseKgHa) },
+                    "aindaFalta" to proposta.aindaFalta,
+                    "avisos" to proposta.avisos.map { mapOf("adubo" to it.adubo, "nutriente" to it.nutriente) }
+                )
             )
         )
     }
@@ -249,6 +276,6 @@ fun main(args: Array<String>) {
     }
 
     val plano = planoCases(600)
-    out.writeText("{\"recommendation\":" + json(cases) + ",\"estagio\":" + json(estagio) + ",\"plano\":" + json(plano) + "}")
+    out.writeText("{\"recommendation\":" + json(cases) + ",\"estagio\":" + json(estagio) + ",\"plano\":" + json(plano) + ",\"catalogo\":" + json(produtos.mapValues { garantiasDoPlano(it.value) }) + "}")
     println("${cases.size} casos de recomendação, ${estagio.size} de estágio, ${plano.size} de plano -> ${out.path}")
 }

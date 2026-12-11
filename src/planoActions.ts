@@ -40,6 +40,12 @@ export function salvarParcela(p: PlanoParcela): string | null {
   return null
 }
 
+/** Acrescenta parcelas novas (pendentes) ao plano: as do "Complementar o que falta". */
+export function adicionarParcelas(novas: PlanoParcela[]): void {
+  for (const p of novas) gravarParcela({ ...p, applied: false })
+  save()
+}
+
 /** Exclui a parcela e as adubações que ela registrou ao ser marcada como aplicada. */
 export function excluirParcela(id: string): void {
   data.extra.parcelas = data.extra.parcelas.filter((p) => p.id !== id)

@@ -306,3 +306,66 @@ background:color-mix(in srgb,var(--surface) 92%,transparent);box-shadow:0 16px 3
 .parcela-row input[type=checkbox]{width:28px;height:28px;border-radius:8px}
 .parcela-traz{color:var(--primary)}
 @media (prefers-color-scheme: dark){.card.primary{background:linear-gradient(155deg,#1f6a3f,#12432a);color:#eaf7ee}}
+
+/* ---------- Planejador: cabeçalho, complemento, marcha ---------- */
+.plan-head { padding: 2px 4px 0; }
+.plan-head h1.display { font-size: 32px; margin: 2px 0 4px; }
+.lg-a { color: var(--primary); }
+.lg-p { color: color-mix(in srgb, var(--primary) 55%, var(--ink-soft)); }
+.complemento { border: 1.5px solid color-mix(in srgb, var(--warning) 55%, var(--line)); background: color-mix(in srgb, var(--warning-container) 55%, var(--surface)); }
+.complemento .eyebrow { color: var(--warning); }
+.falta-grande { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; margin: 4px 0 6px; font-family: var(--serif); font-size: 26px; }
+.falta-grande b { font-family: var(--sans); font-size: 15px; margin-right: 4px; }
+.falta-grande small { font-family: var(--sans); font-size: 14px; color: var(--ink-soft); }
+.complemento .actions-row { margin-bottom: 2px; }
+.actions-row.secundarias { margin: -6px 0 0; gap: 4px; }
+.totais .total-row { padding: 6px 0; border-bottom: 1px solid var(--line); }
+.totais .total-row:last-child { border-bottom: 0; }
+.parcela-dia .epoca { margin: -2px 0 4px; }
+.note.chuva { background: color-mix(in srgb, #3b82c4 12%, var(--surface)); border-color: color-mix(in srgb, #3b82c4 35%, var(--line)); }
+.previa { background: var(--surface-low); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; }
+.previa-dia { padding: 6px 0; border-bottom: 1px solid var(--line); }
+.previa-dia:last-of-type { border-bottom: 0; }
+
+.marcha > summary { list-style: none; color: var(--ink); padding: 0; }
+.marcha > summary::-webkit-details-marker { display: none; }
+.marcha > summary::after { content: "▾"; float: right; color: var(--ink-soft); font-size: 18px; }
+.marcha:not([open]) > summary::after { content: "▸"; }
+.marcha { --cn: var(--primary); --ck: #c4623a; --cc: #3b82c4; }
+@media (prefers-color-scheme: dark) { .marcha, .note.chuva { --ck: #e58a63; --cc: #6aa9e0; } }
+.marcha-grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 3px; margin-top: 10px; }
+.mc { display: flex; flex-direction: column; align-items: center; min-width: 0; }
+.mc-mark { height: 14px; display: flex; align-items: center; }
+.mc-bars { height: 84px; width: 100%; display: flex; align-items: flex-end; justify-content: center; gap: 2px; border-bottom: 1px solid var(--line); }
+.mc-bars i { display: block; width: 38%; max-width: 9px; border-radius: 3px 3px 0 0; }
+.mc-bars .bn, .sw.bn { background: var(--cn); }
+.mc-bars .bk, .sw.bk { background: var(--ck); }
+.mc-mes { font-size: 11px; color: var(--ink-soft); width: 100%; text-align: center; padding: 3px 0 2px; border-radius: 0 0 4px 4px; }
+.mc-mes.chuva, .sw.chuva { background: color-mix(in srgb, var(--cc) 22%, transparent); color: var(--ink); }
+.marcha-fases { display: grid; grid-template-columns: repeat(12, 1fr); gap: 3px; margin-top: 4px; }
+.marcha-fases span { font-size: 10.5px; text-align: center; color: var(--ink-soft); border-top: 2px solid var(--line); padding-top: 2px; line-height: 1.2; }
+.marcha-leg { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 10px 0 4px; color: var(--ink-soft); }
+.marcha-leg span { display: inline-flex; align-items: center; gap: 5px; }
+.sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }
+.dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--warning); }
+.dot.ok { background: var(--primary); }
+
+/* ---------- Relatório ---------- */
+.relatorio { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.rel-head h1.display { font-size: 30px; margin: 2px 0 4px; }
+.rel-table { font-size: 13.5px; }
+.rel-table th, .rel-table td { text-align: left; vertical-align: top; padding: 7px 4px; }
+.rel-table td + td, .rel-table th + th { text-align: right; }
+.rel-parcelas td:nth-child(2), .rel-parcelas th:nth-child(2) { text-align: left; }
+.rel-table tr.feita td { color: var(--ink-soft); }
+.rel-table tfoot td { border-top: 2px solid var(--line); border-bottom: 0; }
+@media print {
+  .relatorio .card { box-shadow: none; border: 1px solid #ccc; }
+  .relatorio .marcha-grid, .relatorio table { break-inside: avoid; }
+  .rel-table { font-size: 11px; }
+}
+.saldo-sit { white-space: nowrap; flex: 1 0 auto; }
+.marcha-fases span { hyphens: manual; font-size: 10px; }
+.rel-table { font-size: 12.5px; }
+.rel-table th { font-size: 10px; letter-spacing: .03em; }
+.relatorio .card { padding: 14px 12px; }

@@ -57,6 +57,16 @@ export function saldoAplicado(adubacoes: Adubacao[], safraId: string | null, dat
   return out
 }
 
+/** Dias (início do dia) em que o Caderno registra cada nutriente desde a amostra. */
+export function diasAplicadosPorNutriente(adubacoes: Adubacao[], safraId: string | null, dataAmostraMillis: number): Record<string, Set<number>> {
+  const out: Record<string, Set<number>> = {}
+  for (const a of adubacoes) {
+    if ((a.safraId ?? null) !== safraId || !isSameOrAfterDay(a.dateMillis, dataAmostraMillis) || !(nutrientAppliedKgHa(a) > 0)) continue
+    ;(out[a.type.toUpperCase()] ??= new Set()).add(startOfDay(a.dateMillis))
+  }
+  return out
+}
+
 // ---------- Nutrientes de um adubo ----------
 /** Ordem dos nutrientes no resumo e nos chips de tipo da parcela. */
 export const NUTRIENTES_DO_PLANO = ['N', 'P', 'K', 'S', 'CA', 'MG', 'B', 'ZN', 'CU', 'MN', 'FE']
@@ -241,10 +251,12 @@ export function calcularSaldo(
   parcelas: PlanoParcela[],
   garantiasDe: (p: PlanoParcela) => Record<string, number> | null,
   previstas: number | null,
+  diasAplicados: Record<string, Iterable<number>> = {},
 ): ResultadoSaldo {
   const planejado: Record<string, number> = {}
-  // Aplicações por DIA: formulado + ureia de complemento no mesmo dia são uma aplicação só.
+  // Aplicações por DIA (parcelas + Caderno): formulado + ureia no mesmo dia são uma aplicação só.
   const dias: Record<string, Set<number>> = {}
+  for (const [n, ds] of Object.entries(diasAplicados)) for (const d of ds) (dias[n.toUpperCase()] ??= new Set()).add(d)
   const semCadastro: string[] = []
   for (const p of parcelas) {
     const g = garantiasDe(p)

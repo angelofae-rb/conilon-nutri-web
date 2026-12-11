@@ -1,14 +1,14 @@
 {
   "name": "conilon-nutri-web",
   "private": true,
-  "version": "1.5.0",
+  "version": "1.6.0",
   "type": "module",
   "description": "ConilonNutri para iPhone e navegador: recomendação de calagem e adubação do café conilon (Incaper 2019).",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "vitest run",
+    "test": "TZ=UTC vitest run",
     "icons": "python3 tools/make_icons.py"
   },
   "devDependencies": {

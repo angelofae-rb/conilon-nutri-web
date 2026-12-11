@@ -18,6 +18,7 @@ import {
   necessidadeDe, parcelasPrevistas, parcelasQueFaltam, passou,
 } from '../plano'
 import { defaultInsumos } from '../insumos'
+import { type AduboC, aplicacoesSugeridas, datasSugeridas, escolhaAutomatica, faltas, propor } from '../complemento'
 import type { SoilSample } from '../model'
 import type { ChosenProduct, LimeApplication } from '../calculator'
 
@@ -36,10 +37,14 @@ const golden = JSON.parse(readFileSync(fileURLToPath(new URL('./golden.json', im
       sample: SoilSample; chosen: ChosenProduct[]; applied: Record<string, number>; numParcelas: number; intervalDays: number
       start: number; jaPorProduto: Record<string, number> | null; jaPorNutriente: Record<string, number>; ordemInicial: number
       feitas: boolean[]; desconhecido: string | null
+      diasAplicados?: Record<string, number[]>; automatico: boolean; escolhaManual: Record<string, string | null> | null
     }
-    output: { parcelas: unknown[]; saldo: unknown; necessidade: unknown; previstas: number; sugerida: unknown }
+    output: { parcelas: unknown[]; saldo: unknown; necessidade: unknown; previstas: number; sugerida: unknown; complemento: unknown }
   }[]
+  catalogo: Record<string, Record<string, number>>
 }
+const PRODUTOS_GOLDEN = golden.catalogo
+const garantiasDoCatalogo = (nome: string): Record<string, number> => PRODUTOS_GOLDEN[nome]
 
 /** Diferenças entre o esperado (Kotlin) e o obtido (TS); números com tolerância relativa de 1e-9. */
 function diff(expected: unknown, actual: unknown, path: string, out: string[]): void {
@@ -140,6 +145,7 @@ describe('planejador igual ao do app Android (golden)', () => {
         necessidadeDe(rec), input.applied, comMarca,
         (p) => (p.insumoName === input.desconhecido ? null : garantiasDoGolden(p.insumoName, input.chosen)),
         parcelasPrevistas(rec),
+        input.diasAplicados ?? {},
       )
       diff(c.output.necessidade, necessidadeDe(rec), `plano ${i} necessidade`, out)
       diff(c.output.previstas, parcelasPrevistas(rec), `plano ${i} previstas`, out)
@@ -150,6 +156,25 @@ describe('planejador igual ao do app Android (golden)', () => {
         semCadastro: saldo.semCadastro,
       }, `plano ${i} saldo`, out)
       diff(c.output.sugerida, { N: doseSugerida(linhaDe(saldo, 'N'), 45), K: doseSugerida(linhaDe(saldo, 'K'), 60) }, `plano ${i} sugerida`, out)
+      // Complementar o que falta
+      const adubos: AduboC[] = Object.keys(PRODUTOS_GOLDEN).map((nome) => ({ insumoId: null, nome, garantias: garantiasDoCatalogo(nome) }))
+      const escolha = input.automatico
+        ? escolhaAutomatica(saldo, adubos)
+        : Object.fromEntries(Object.entries(input.escolhaManual ?? {}).map(([n, nome]) => [n, nome ? adubos.find((a) => a.nome === nome)! : null]))
+      const nAplic = aplicacoesSugeridas(saldo)
+      const ultima = parcelas.length ? Math.max(...parcelas.map((p) => p.dateMillis)) : null
+      const datas = datasSugeridas(ultima, input.start, nAplic, input.intervalDays === 0 ? 30 : input.intervalDays)
+      const prop = propor(saldo, escolha, datas, 't', 's', parcelas.length + 1)
+      diff(c.output.complemento, {
+        faltas: faltas(saldo),
+        escolha: Object.fromEntries(Object.entries(escolha).map(([n, a]) => [n, a ? a.nome : null])),
+        aplicacoes: nAplic,
+        datas,
+        itens: prop.itens.map((it) => ({ adubo: it.adubo.nome, alvos: it.alvos, doseTotalKgHa: it.doseTotalKgHa, aplicacoes: it.aplicacoes })),
+        parcelas: prop.parcelas.map((p) => ({ ordem: p.ordem, dateMillis: p.dateMillis, insumoName: p.insumoName, nutrientType: p.nutrientType, doseKgHa: p.doseKgHa })),
+        aindaFalta: prop.aindaFalta,
+        avisos: prop.avisos,
+      }, `plano ${i} complemento`, out)
       if (out.length && falhas.length < 30) falhas.push(...out.slice(0, 3))
     })
     expect(falhas).toEqual([])

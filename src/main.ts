@@ -4,7 +4,7 @@ import {
   type Screen, ajustesScreen, amostraFormScreen, amostraScreen, homeScreen, insumoFormScreen, insumosScreen,
   notFound, quickScreen, talhaoFormScreen, talhaoScreen,
 } from './ui/screens'
-import { cadernoScreen, planejadorScreen } from './ui/planejador'
+import { cadernoScreen, relatorioScreen, planejadorScreen } from './ui/planejador'
 import { esc, toast } from './ui/dom'
 
 function route(hash: string): Screen {
@@ -20,6 +20,7 @@ function route(hash: string): Screen {
       if (p[2] === 'editar') return talhaoFormScreen(p[1])
       if (p[2] === 'planejador') return planejadorScreen(p[1])
       if (p[2] === 'caderno') return cadernoScreen(p[1])
+      if (p[2] === 'relatorio') return relatorioScreen(p[1])
       if (p[2] === 'amostra' && p[3] === 'nova') return amostraFormScreen(p[1], null)
       return talhaoScreen(p[1])
     case 'amostra':
