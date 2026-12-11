@@ -16,8 +16,9 @@ mesmo número e o mesmo texto que o domínio Kotlin dá.
 - Cálculo rápido sem salvar, cadastro de insumos, compartilhar e imprimir/PDF.
 - Backup no **mesmo formato do app Android**: exporta aqui e importa lá, e vice-versa.
 
-Ainda não tem: planejador de adubação e caderno de campo (os dados deles, vindos de um backup do
-Android, são guardados e devolvidos no próximo backup).
+- **Planejador de adubação**: saldo por nutriente no topo (necessário − aplicado − planejado, com as
+  parcelas), plano automático, parcelas por kg/ha ou g/planta e marcação de "aplicada".
+- **Caderno de campo**: registro das adubações; a recomendação desconta o que já foi aplicado desde a amostra.
 
 ## Publicar no GitHub Pages (uma vez)
 1. Crie um repositório no GitHub (ex.: `conilon-nutri-web`) e envie estes arquivos para a branch `main`

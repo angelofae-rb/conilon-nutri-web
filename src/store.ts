@@ -3,12 +3,13 @@
  *
  * O backup usa o MESMO formato JSON do app Android (`formato: 1`, talhões com `stageCode`,
  * amostras e insumos com os mesmos campos): um backup feito no Android abre aqui e vice-versa.
- * O que o app web ainda não usa (safras, caderno de adubações, plano) é guardado e devolvido no
- * próximo backup, para não se perder na ida e volta.
+ * Safras, Caderno de adubações e parcelas do Planejador usam as mesmas tabelas do Android e voltam
+ * no próximo backup exatamente como chegaram.
  */
 import type { LimeApplication } from './domain/calculator'
 import { type Insumo, type InsumoSelection, defaultInsumos, newInsumo } from './domain/insumos'
 import { type SoilSample, type Talhao, STAGE_CODE, newSample, stageFromCode, uid } from './domain/model'
+import type { Adubacao, PlanoParcela, Safra } from './domain/plano'
 
 export interface RecPrefs {
   prnt: number
@@ -27,8 +28,8 @@ export interface AppData {
   amostras: SoilSample[]
   insumos: Insumo[]
   recPrefs: Record<string, RecPrefs>
-  /** Tabelas do Android que o web ainda não usa, devolvidas no backup. */
-  extra: { safras: unknown[]; adubacoes: unknown[]; parcelas: unknown[] }
+  /** Safras, Caderno de campo (adubações) e parcelas do plano: as tabelas do Android. */
+  extra: { safras: Safra[]; adubacoes: Adubacao[]; parcelas: PlanoParcela[] }
 }
 
 const KEY = 'conilon-nutri:dados:v1'
@@ -48,7 +49,9 @@ function load(): AppData {
       amostras: (d.amostras ?? []).map((a) => newSample(a)),
       insumos: d.insumos ?? defaultInsumos(),
       recPrefs: d.recPrefs ?? {},
-      extra: d.extra ?? { safras: [], adubacoes: [], parcelas: [] },
+      extra: {
+        safras: d.extra?.safras ?? [], adubacoes: d.extra?.adubacoes ?? [], parcelas: d.extra?.parcelas ?? [],
+      },
     }
   } catch {
     memoryOnly = true
@@ -99,6 +102,9 @@ export function deleteTalhao(id: string): void {
   const ids = new Set(data.amostras.filter((a) => a.talhaoId === id).map((a) => a.id))
   data.amostras = data.amostras.filter((a) => a.talhaoId !== id)
   ids.forEach((a) => delete data.recPrefs[a])
+  // Como no Android (chave estrangeira em cascata): o talhão leva o caderno e o plano dele.
+  data.extra.adubacoes = data.extra.adubacoes.filter((a) => a.talhaoId !== id)
+  data.extra.parcelas = data.extra.parcelas.filter((p) => p.talhaoId !== id)
   save()
 }
 
@@ -126,6 +132,20 @@ export function savePrefs(sampleId: string, p: RecPrefs): void {
   data.recPrefs[sampleId] = p
   save()
 }
+
+// ---------- Safra, caderno e plano ----------
+/** A safra ativa (a que o Android usa para os registros novos); null se não há nenhuma. */
+export const activeSafraId = (): string | null => data.extra.safras.find((s) => s.isActive)?.id ?? null
+export const safraNome = (id: string | null): string => data.extra.safras.find((s) => s.id === id)?.name ?? ''
+
+export const adubacoesDo = (talhaoId: string): Adubacao[] =>
+  data.extra.adubacoes.filter((a) => a.talhaoId === talhaoId)
+
+/** Parcelas do plano do talhão na safra (data e, no mesmo dia, a ordem do cálculo). */
+export const parcelasDo = (talhaoId: string, safraId: string | null): PlanoParcela[] =>
+  data.extra.parcelas
+    .filter((p) => p.talhaoId === talhaoId && (p.safraId ?? null) === safraId)
+    .sort((a, b) => a.dateMillis - b.dateMillis || a.ordem - b.ordem)
 
 // ---------- Insumos ----------
 export function saveInsumo(i: Insumo): void {
@@ -216,7 +236,10 @@ export function importBackup(text: string): ImportResult {
   data.amostras = amostras
   data.insumos = insumos.length ? insumos : defaultInsumos()
   data.recPrefs = (web.recPrefs as Record<string, RecPrefs>) ?? {}
-  data.extra = { safras: arr('safras'), adubacoes: arr('adubacoes'), parcelas: arr('parcelas') }
+  data.extra = {
+    safras: arr('safras') as unknown as Safra[], adubacoes: arr('adubacoes') as unknown as Adubacao[],
+    parcelas: arr('parcelas') as unknown as PlanoParcela[],
+  }
   save()
   return { talhoes: talhoes.length, amostras: amostras.length, insumos: data.insumos.length }
 }

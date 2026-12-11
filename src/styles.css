@@ -227,3 +227,36 @@ input[aria-invalid] { color: var(--error); }
 }
 
 .plantas-live { margin: 4px 0 0; font-weight: 600; color: var(--primary); }
+
+/* ---------- Planejador e Caderno ---------- */
+.saldo-titulo { font-family: var(--serif); font-weight: 400; font-size: 22px; margin: 0 0 2px; }
+.saldo-line { margin-top: 12px; }
+.saldo-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.saldo-nome { min-width: 52px; font-size: 17px; }
+.saldo-sit { font-weight: 600; flex: 1; }
+.saldo-sit.ok { color: var(--primary); }
+.saldo-sit.warn { color: var(--warning); }
+.saldo-bar { display: flex; height: 7px; border-radius: 4px; overflow: hidden; background: var(--surface-high); margin: 6px 0 4px; }
+.saldo-bar i { display: block; height: 100%; }
+.saldo-bar .a { background: var(--primary); }
+.saldo-bar .p { background: color-mix(in srgb, var(--primary) 45%, transparent); }
+.saldo-bar.warn .a { background: var(--warning); }
+.saldo-bar.warn .p { background: color-mix(in srgb, var(--warning) 45%, transparent); }
+.chip-ok { background: var(--primary-container); color: var(--primary); }
+.chip-warn { background: var(--warning-container); color: var(--warning); }
+.ok-text { color: var(--primary); }
+.center { text-align: center; padding: 18px 0; }
+.prog { width: 100%; height: 8px; accent-color: var(--primary); }
+.parcela-dia .eyebrow { margin-bottom: 4px; display: flex; gap: 8px; align-items: center; }
+.parcela-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); }
+.parcela-row:first-of-type { border-top: 0; }
+.parcela-row input[type=checkbox] { width: 26px; height: 26px; accent-color: var(--primary); flex: none; }
+.parcela-main { flex: 1; text-align: left; background: none; border: 0; color: inherit; font: inherit; padding: 4px 0; cursor: pointer; }
+.parcela-row.feita .parcela-main { color: var(--ink-soft); }
+.chips-pick { display: flex; flex-wrap: wrap; gap: 8px; }
+.chips-pick label { position: relative; }
+.chips-pick input { position: absolute; opacity: 0; inset: 0; }
+.chips-pick span { display: block; padding: 7px 12px; border-radius: 16px; border: 1px solid var(--outline); font-size: 15px; }
+.chips-pick input:checked + span { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
+.chips-pick input:focus-visible + span { outline: 2px solid var(--primary); outline-offset: 2px; }
+.dialog.sheet { width: min(94vw, 520px); max-width: min(94vw, 520px); max-height: 90vh; overflow-y: auto; }

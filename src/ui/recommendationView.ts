@@ -6,8 +6,9 @@ import { STAGE_LABEL, STATUS_LABEL, type NutritionalStatus, type SoilSample, isF
 import { type Recommendation, recommend } from '../domain/recommendation'
 import { buildShoppingList } from '../domain/shopping'
 import { P_CLASS_LABEL, plantingPhosphorusClass } from '../domain/tables'
+import { saldoAplicado } from '../domain/plano'
 import { projectYield } from '../domain/yieldProjection'
-import { type RecPrefs, data, defaultRecPrefs, prefsFor, savePrefs } from '../store'
+import { type RecPrefs, activeSafraId, adubacoesDo, data, defaultRecPrefs, prefsFor, savePrefs } from '../store'
 import { dateBR, esc, fieldValue, g, money, parseNum, toast } from './dom'
 
 const TARGET_LABEL: Record<string, string> = {
@@ -55,10 +56,14 @@ export function renderRecommendation(root: HTMLElement, sample: SoilSample, o: R
     else if (insumos.some((i) => i.id === v)) selection[k] = v
   }
   const chosen: ChosenProduct[] = toChosenProducts(selection, insumos)
-  const rec = recommend(sample, { ...base, chosenProducts: chosen })
+  // O que o Caderno já registra como aplicado desde a amostra sai da dose (como no app Android).
+  const aplicado = sample.talhaoId ? saldoAplicado(adubacoesDo(sample.talhaoId), activeSafraId(), sample.dateMillis) : {}
+  const rec = recommend(sample, { ...base, chosenProducts: chosen, alreadyApplied: aplicado })
   const area = o.areaHa ?? 1
   const shopping = buildShoppingList(rec.commercial, area, {})
-  const yp = projectYield(rec, {}, area)
+  const yp = projectYield(rec, aplicado, area)
+  const descontado = ['N', 'P', 'K', 'S'].filter((n) => (aplicado[n] ?? 0) >= 0.5)
+    .map((n) => `${n === 'P' ? 'P₂O₅' : n === 'K' ? 'K₂O' : n} ${g(aplicado[n], 0)}`)
   const formation = isFormation(rec.sample.stage)
   const npk = rec.npk
   const app: LimeApplication = prefs.limeApplication ?? limeApplicationDefaultFor(sample.stage)
@@ -110,6 +115,7 @@ export function renderRecommendation(root: HTMLElement, sample: SoilSample, o: R
     <div class="source-list">
       ${targetsNeeded(semAdubo).map((t) => sourceSelect(t, selection[t] ?? '', insumos)).join('')}
     </div>`}
+    ${descontado.length ? `<p class="note">Já aplicado desde a amostra (Caderno), descontado da dose: ${esc(descontado.join(' · '))} kg/ha.</p>` : ''}
     ${rec.commercial.products.length ? '' : remainingNote(rec)}
     ${rec.commercial.products.length ? `
     <table class="table products">

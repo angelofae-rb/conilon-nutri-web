@@ -13,6 +13,11 @@ import { recommend } from '../recommendation'
 import { buildShoppingList } from '../shopping'
 import { projectYield } from '../yieldProjection'
 import { avaliarEstagio, mesesDePlantio } from '../estagioPorIdade'
+import {
+  type PlanoParcela, calcularSaldo, completo, doseSugerida, excesso, falta, garantiasDoInsumo, gerarPlano, linhaDe,
+  necessidadeDe, parcelasPrevistas, parcelasQueFaltam, passou,
+} from '../plano'
+import { defaultInsumos } from '../insumos'
 import type { SoilSample } from '../model'
 import type { ChosenProduct, LimeApplication } from '../calculator'
 
@@ -26,6 +31,14 @@ interface GoldenCase {
 const golden = JSON.parse(readFileSync(fileURLToPath(new URL('./golden.json', import.meta.url)), 'utf8')) as {
   recommendation: GoldenCase[]
   estagio: { stage: string; plantio: number; agora: number; meses: number; aviso: unknown }[]
+  plano: {
+    input: {
+      sample: SoilSample; chosen: ChosenProduct[]; applied: Record<string, number>; numParcelas: number; intervalDays: number
+      start: number; jaPorProduto: Record<string, number> | null; jaPorNutriente: Record<string, number>; ordemInicial: number
+      feitas: boolean[]; desconhecido: string | null
+    }
+    output: { parcelas: unknown[]; saldo: unknown; necessidade: unknown; previstas: number; sugerida: unknown }
+  }[]
 }
 
 /** Diferenças entre o esperado (Kotlin) e o obtido (TS); números com tolerância relativa de 1e-9. */
@@ -88,5 +101,62 @@ describe('cálculo igual ao do app Android (golden)', () => {
       falhas.push(...out)
     })
     expect(falhas).toEqual([])
+  })
+})
+
+// Garantias dos adubos do golden (nomes do Kotlin) nas chaves do plano.
+function garantiasDoGolden(nome: string, chosen: ChosenProduct[]): Record<string, number> | null {
+  const c = chosen.find((x) => x[0] === nome)
+  if (!c) return null
+  const g = c[1]
+  const out: Record<string, number> = {}
+  for (const [k, src] of [['N', 'N'], ['P', 'P2O5'], ['K', 'K2O'], ['S', 'S'], ['CA', 'Ca'], ['MG', 'Mg'], ['B', 'B'], ['ZN', 'ZN'], ['CU', 'CU'], ['MN', 'MN'], ['FE', 'FE']]) {
+    if ((g[src] ?? 0) > 0) out[k] = g[src]
+  }
+  return out
+}
+
+describe('planejador igual ao do app Android (golden)', () => {
+  it(`tem casos suficientes (${golden.plano.length})`, () => {
+    expect(golden.plano.length).toBeGreaterThanOrEqual(500)
+  })
+
+  it('parcelas do plano e saldo batem em todos os casos', () => {
+    const falhas: string[] = []
+    golden.plano.forEach((c, i) => {
+      const { input } = c
+      const rec = recommend(input.sample, { chosenProducts: input.chosen, alreadyApplied: input.applied })
+      const parcelas = gerarPlano({
+        talhaoId: 't', safraId: 's', commercial: rec.commercial, numParcelas: input.numParcelas, startDateMillis: input.start,
+        intervalDays: input.intervalDays, parcelasJaAplicadas: input.jaPorNutriente,
+        parcelasJaAplicadasPorProduto: input.jaPorProduto, ordemInicial: input.ordemInicial,
+      })
+      const out: string[] = []
+      diff(c.output.parcelas, parcelas.map((p) => ({
+        ordem: p.ordem, dateMillis: p.dateMillis, insumoName: p.insumoName, nutrientType: p.nutrientType, doseKgHa: p.doseKgHa,
+      })), `plano ${i} parcelas`, out)
+      const comMarca: PlanoParcela[] = parcelas.map((p, k) => ({ ...p, applied: input.feitas[k] }))
+      const saldo = calcularSaldo(
+        necessidadeDe(rec), input.applied, comMarca,
+        (p) => (p.insumoName === input.desconhecido ? null : garantiasDoGolden(p.insumoName, input.chosen)),
+        parcelasPrevistas(rec),
+      )
+      diff(c.output.necessidade, necessidadeDe(rec), `plano ${i} necessidade`, out)
+      diff(c.output.previstas, parcelasPrevistas(rec), `plano ${i} previstas`, out)
+      diff(c.output.saldo, {
+        linhas: saldo.linhas.map((l) => ({
+          ...l, falta: falta(l), excesso: excesso(l), passou: passou(l), completo: completo(l), parcelasQueFaltam: parcelasQueFaltam(l),
+        })),
+        semCadastro: saldo.semCadastro,
+      }, `plano ${i} saldo`, out)
+      diff(c.output.sugerida, { N: doseSugerida(linhaDe(saldo, 'N'), 45), K: doseSugerida(linhaDe(saldo, 'K'), 60) }, `plano ${i} sugerida`, out)
+      if (out.length && falhas.length < 30) falhas.push(...out.slice(0, 3))
+    })
+    expect(falhas).toEqual([])
+  })
+
+  it('as garantias dos insumos padrão têm as chaves do plano', () => {
+    const ureia = defaultInsumos().find((i) => i.name === 'Ureia')!
+    expect(garantiasDoInsumo(ureia)).toEqual({ N: 45 })
   })
 })

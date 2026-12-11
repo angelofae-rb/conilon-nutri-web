@@ -222,6 +222,10 @@ export function talhaoScreen(id: string): Screen {
         <a class="btn primary" href="#/talhao/${esc(id)}/amostra/nova">+ Nova amostra</a>
         <a class="btn tonal" href="#/talhao/${esc(id)}/editar">Editar talhão</a>
       </div>
+      <div class="actions-row">
+        <a class="btn tonal" href="#/talhao/${esc(id)}/planejador">Planejador de adubação</a>
+        <a class="btn tonal" href="#/talhao/${esc(id)}/caderno">Caderno de campo</a>
+      </div>
       <h3 class="section-title">Amostras de solo</h3>
       ${amostras.length ? `<div class="list">${amostras.map((a, i) => `<a class="card row-card" href="#/amostra/${esc(a.id)}">
         <span><b>${esc(dateBR(a.dateMillis))}</b>${a.sampleNumber ? ` · nº ${esc(a.sampleNumber)}` : ''}${i === 0 ? ' <span class="chip">mais recente</span>' : ''}<br>

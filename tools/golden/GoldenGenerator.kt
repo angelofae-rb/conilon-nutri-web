@@ -1,10 +1,13 @@
 package com.ahagro.conilonnutri.golden
 
 import com.ahagro.conilonnutri.domain.calculator.LimeApplication
+import com.ahagro.conilonnutri.domain.calculator.PlanoAdubacaoGenerator
 import com.ahagro.conilonnutri.domain.calculator.Recommendation
+import com.ahagro.conilonnutri.domain.calculator.SaldoDoPlano
 import com.ahagro.conilonnutri.domain.calculator.ShoppingListCalculator
 import com.ahagro.conilonnutri.domain.calculator.YieldProjector
 import com.ahagro.conilonnutri.domain.model.EstagioPorIdade
+import com.ahagro.conilonnutri.domain.model.PlanoParcela
 import com.ahagro.conilonnutri.domain.model.SoilSample
 import com.ahagro.conilonnutri.domain.model.Stage
 import java.io.File
@@ -130,6 +133,76 @@ private fun utcNoon(y: Int, m: Int, d: Int): Long = Calendar.getInstance(TimeZon
     clear(); set(y, m - 1, d, 12, 0)
 }.timeInMillis
 
+
+/** Garantias do adubo nas chaves do plano (N, P, K, S, CA...), como o app Android lê dos Insumos. */
+private fun garantiasDoPlano(p: Map<String, Double>): Map<String, Double> =
+    listOf("N" to "N", "P" to "P2O5", "K" to "K2O", "S" to "S", "CA" to "Ca", "MG" to "Mg",
+        "B" to "B", "ZN" to "ZN", "CU" to "CU", "MN" to "MN", "FE" to "FE")
+        .mapNotNull { (k, src) -> p[src]?.takeIf { it > 0.0 }?.let { k to it } }.toMap()
+
+private fun linhaJson(l: SaldoDoPlano.Linha) = mapOf(
+    "nutriente" to l.nutriente, "necessario" to l.necessario, "aplicado" to l.aplicado, "planejado" to l.planejado,
+    "parcelas" to l.parcelas, "parcelasPrevistas" to l.parcelasPrevistas, "falta" to l.falta, "excesso" to l.excesso,
+    "passou" to l.passou, "completo" to l.completo, "parcelasQueFaltam" to l.parcelasQueFaltam
+)
+
+private fun planoCases(count: Int): List<Map<String, Any?>> {
+    val rnd = Random(20261211)
+    val out = mutableListOf<Map<String, Any?>>()
+    repeat(count) { i ->
+        val sample = randomSample(rnd, 10_000 + i)
+        val combo = combos.filter { it.isNotEmpty() }[rnd.nextInt(combos.size - 1)]
+        val chosen = combo.map { (alvo, p) -> Triple(p, produtos.getValue(p), alvo) }
+        val applied: Map<String, Double> = if (rnd.nextInt(3) == 0)
+            mapOf("N" to r(rnd, 0.0, 50.0, 200.0), "P" to r(rnd, 0.0, 30.0, 120.0), "K" to r(rnd, 0.0, 60.0, 500.0))
+        else emptyMap()
+        val rec = Recommendation.from(sample, chosen, alreadyApplied = applied)
+        val numParcelas = rnd.nextInt(3, 9)
+        val interval = rnd.nextInt(0, 61)
+        val start = utcNoon(2026, rnd.nextInt(1, 13), rnd.nextInt(1, 28))
+        val jaPorProduto: Map<String, Int>? = if (rnd.nextBoolean()) null
+            else rec.commercial.products.associate { it.name to rnd.nextInt(0, 3) }
+        val jaPorNutriente = mapOf("N" to rnd.nextInt(0, 3), "K" to rnd.nextInt(0, 3))
+        val ordemInicial = rnd.nextInt(1, 6)
+        val parcelas = PlanoAdubacaoGenerator.generate(
+            "t", "s", rec.commercial, numParcelas, start, interval,
+            parcelasJaAplicadas = jaPorNutriente, parcelasJaAplicadasPorProduto = jaPorProduto, ordemInicial = ordemInicial
+        )
+        // Saldo: parte das parcelas já feita, e às vezes um adubo fora dos Insumos
+        val feitas = parcelas.map { rnd.nextInt(3) == 0 }
+        val desconhecido: String? = if (rnd.nextInt(5) == 0) parcelas.firstOrNull()?.insumoName else null
+        val comMarca = parcelas.mapIndexed { k, p -> p.copy(applied = feitas[k]) }
+        val garantiasDe = { p: PlanoParcela ->
+            if (p.insumoName == desconhecido) null else produtos[p.insumoName]?.let { garantiasDoPlano(it) }
+        }
+        val saldo = SaldoDoPlano.calcular(
+            SaldoDoPlano.necessidadeDe(rec), applied, comMarca, garantiasDe, SaldoDoPlano.parcelasPrevistas(rec)
+        )
+        val sugerida = mapOf(
+            "N" to SaldoDoPlano.doseSugerida(saldo.linha("N"), 45.0),
+            "K" to SaldoDoPlano.doseSugerida(saldo.linha("K"), 60.0)
+        )
+        out += mapOf(
+            "input" to mapOf(
+                "sample" to sample, "chosen" to chosen, "applied" to applied, "numParcelas" to numParcelas,
+                "intervalDays" to interval, "start" to start, "jaPorProduto" to jaPorProduto, "jaPorNutriente" to jaPorNutriente,
+                "ordemInicial" to ordemInicial, "feitas" to feitas, "desconhecido" to desconhecido
+            ),
+            "output" to mapOf(
+                "parcelas" to parcelas.map {
+                    mapOf("ordem" to it.ordem, "dateMillis" to it.dateMillis, "insumoName" to it.insumoName,
+                        "nutrientType" to it.nutrientType, "doseKgHa" to it.doseKgHa)
+                },
+                "saldo" to mapOf("linhas" to saldo.linhas.map(::linhaJson), "semCadastro" to saldo.semCadastro),
+                "necessidade" to SaldoDoPlano.necessidadeDe(rec),
+                "previstas" to SaldoDoPlano.parcelasPrevistas(rec),
+                "sugerida" to sugerida
+            )
+        )
+    }
+    return out
+}
+
 fun main(args: Array<String>) {
     TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
     val out = File(args.getOrElse(0) { "golden.json" })
@@ -175,6 +248,7 @@ fun main(args: Array<String>) {
             "meses" to EstagioPorIdade.mesesDePlantio(t, hoje), "aviso" to a)
     }
 
-    out.writeText("{\"recommendation\":" + json(cases) + ",\"estagio\":" + json(estagio) + "}")
-    println("${cases.size} casos de recomendação, ${estagio.size} de estágio -> ${out.path}")
+    val plano = planoCases(600)
+    out.writeText("{\"recommendation\":" + json(cases) + ",\"estagio\":" + json(estagio) + ",\"plano\":" + json(plano) + "}")
+    println("${cases.size} casos de recomendação, ${estagio.size} de estágio, ${plano.size} de plano -> ${out.path}")
 }
